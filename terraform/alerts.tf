@@ -192,7 +192,7 @@ output "alerts_topic_arn" {
 # 알람 1개·커스텀 지표 0개였다(2026-08-11 실측) → **추가 비용 0.**
 resource "aws_cloudwatch_metric_alarm" "watch_heartbeat" {
   alarm_name        = "blog-watch-heartbeat-missing"
-  alarm_description = "매시 도는 감시(GitHub Actions)가 12시간 넘게 하트비트를 안 보냈다. 워크플로가 멈췄는지 확인할 것."
+  alarm_description = "감시(GitHub Actions 예약 실행)가 36시간 넘게 하트비트를 안 보냈다. 워크플로가 멈췄는지 확인할 것."
 
   namespace   = "blog/watch"
   metric_name = "HeartBeat"
@@ -213,12 +213,19 @@ resource "aws_cloudwatch_metric_alarm" "watch_heartbeat" {
   # 이 경보가 잡으려는 것은 '감시가 통째로 멈춤'(예: GitHub이 60일 무활동 저장소의 스케줄을
   # 끄는 경우)이고, 그건 12시간 창으로도 충분히 잡힌다.
   #
+  # **2026-12-04: 12시간 → 36시간.** 12-01부터 GitHub 이 예약 실행을 **하루 한 번**으로 줄였다
+  # (11월은 하루 3~4회, 12-01·12-02·12-03 은 각 1회). 실행은 전부 성공인데 간격이
+  # 14.1 · 13.3 · 23.0 · 26.5시간이 되면서 이 경보가 12-01~12-03 사흘 동안 ALARM↔OK 를 세 번
+  # 왕복했다 — 08-29~08-30 과 같은 오탐 메일이다. 36시간은 '하루 한 번'에 반나절 여유를 준 값이고,
+  # 잡으려는 것('감시가 통째로 멈춤')은 여전히 하루 반 안에 잡힌다. 간격이 더 벌어지면
+  # 창을 또 넓히기보다 예약 실행을 GitHub 밖에서 깨우는 쪽을 검토할 것.
+  #
   # 왜 실행을 더 자주 돌려서 해결하지 않았나 — 그쪽이 원인에 가깝지만 매 실행이 S3 조회를
   # 여러 번 하므로 요청 요금이 붙고(월 몇 센트), 하트비트만 따로 자주 쏘는 방식은
   # **하트비트가 '전체 점검이 돌았다'는 뜻을 잃는다.** 지금 이 지표는 전체 점검이 끝까지
   # 간 뒤에만 나가고, 그 의미가 이 경보의 값이다.
   period              = 3600
-  evaluation_periods  = 12
+  evaluation_periods  = 36
   statistic           = "Sum"
   comparison_operator = "LessThanThreshold"
   threshold           = 1
